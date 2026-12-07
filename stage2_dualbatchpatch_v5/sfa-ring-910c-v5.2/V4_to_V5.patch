@@ -1,0 +1,46 @@
+--- V4/sfa_v1.py
++++ V5/sfa_v1.py
+@@ -280,6 +280,9 @@
+     offsets = md.cum_query_lens[lo:hi]
+     # NPU subtraction is captured and recomputed during replay; never .item().
+     group.cum_query_lens = offsets if lo == 0 else offsets - md.cum_query_lens[lo - 1]
++    from vllm_ascend.attention import sfa_ring_kv as ring
++    if ring.ENABLED:
++        ring.slice_metadata(md, group, lo, hi)
+     return group
+ 
+ 
+@@ -1351,6 +1354,9 @@
+         slots: torch.Tensor,
+         attn_metadata: M,
+     ):
++        from vllm_ascend.attention import sfa_ring_kv as ring
++        if ring.ENABLED:
++            kv_cache, slots = ring.prepare_kv(attn_metadata, kv_cache)
+         B = kv_no_split.shape[0]
+         N = self.num_kv_heads
+         S = 1
+@@ -1661,6 +1667,13 @@
+     def _execute_sparse_flash_attention_process(
+         self, ql_nope, q_pe, kv_cache, topk_indices, attn_metadata, actual_seq_lengths_query, actual_seq_lengths_key
+     ):
++        from vllm_ascend.attention import sfa_ring_kv as ring
++        if ring.ENABLED:
++            return ring.attend(
++                DeviceOperator.execute_sparse_flash_attention_process, self,
++                ql_nope, q_pe, kv_cache, topk_indices, attn_metadata,
++                actual_seq_lengths_query, actual_seq_lengths_key,
++            )
+         return DeviceOperator.execute_sparse_flash_attention_process(
+             self,
+             ql_nope,
+@@ -1702,6 +1715,9 @@
+         output: torch.Tensor | None = None,
+     ) -> torch.Tensor:
+         assert output is not None, "Output tensor must be provided."
++        from vllm_ascend.attention import sfa_ring_kv as ring
++        if ring.ENABLED:
++            ring.validate_impl(self, attn_metadata)
+         if attn_metadata is None:
+             # Profiling run.
+             if self.enable_dsa_cp_with_layer_shard and not _EXTRA_CTX.in_profile_run:

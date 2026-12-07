@@ -1,0 +1,14 @@
+V5.2 整批投影与KV/Q准备 — 2026-12-07
+Python 3.14.4；NumPy 2.4.4；CPU PyTorch 2.14.1。
+27 项测试全部通过，分别以独立进程执行：
+  test_v4_regression.py：8 项，包含312组 forward/reference 对照。
+  test_whole_projection.py：1 项，内含8组普通/量化Q、Triton/非Triton、奇偶batch组合。
+  test_ring_kv.py：9 项。
+  test_runtime_hooks.py：3 项。
+  test_install.py：4 项。
+  test_post1_contract.py：2 项。
+新测试执行真实投影helper代码，但CPU矩阵/旋转/量化算子是测试替身，不能证明NPU W8A8精度或性能。
+已验证：QKV、Q Norm、Indexer K与weights融合投影、Indexer Q整批各一次；
+LI/SFA按两组；整批Attention KV/Q各一次；输出和cache与参考一致。
+最近2K环形存储及其安装hook未改。未在910C TP8/DP2/EP16实机启动或验证ACL graph、CANN算子、吞吐。
+详细本地输出见本地验证日志.txt。

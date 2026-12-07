@@ -1,0 +1,71 @@
+test_whole_projection.py
+test_real_helpers_match_v51_with_one_fused_kw_projection (__main__.WholeProjectionTests.test_real_helpers_match_v51_with_one_fused_kw_projection) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 2.126s
+
+OK
+
+test_v4_regression.py
+Validated 312 forward/reference cases (including wholly padded groups).
+test_both_indexers_use_fully_prepared_cache (__main__.CombinedPatchTests.test_both_indexers_use_fully_prepared_cache) ... ok
+test_compact_dp_padding_matches_original (__main__.CombinedPatchTests.test_compact_dp_padding_matches_original) ... ok
+test_compact_layout_is_not_silently_captured (__main__.CombinedPatchTests.test_compact_layout_is_not_silently_captured) ... ok
+test_guards (__main__.CombinedPatchTests.test_guards) ... ok
+test_numerical_reference_and_order (__main__.CombinedPatchTests.test_numerical_reference_and_order) ... ok
+test_prefill_and_spec_unchanged (__main__.CombinedPatchTests.test_prefill_and_spec_unchanged) ... ok
+test_rebase_uses_current_device_values (__main__.CombinedPatchTests.test_rebase_uses_current_device_values) ... ok
+test_sp_gather_precedes_split (__main__.CombinedPatchTests.test_sp_gather_precedes_split) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 3.092s
+
+OK
+
+test_ring_kv.py
+test_decode_split_matches_unsplit_after_wrap_and_padding (__main__.RingTests.test_decode_split_matches_unsplit_after_wrap_and_padding) ... ok
+test_dummy_and_compact_padding_do_not_write_live_slots (__main__.RingTests.test_dummy_and_compact_padding_do_not_write_live_slots) ... ok
+test_fixed_metadata_addresses_change_values_and_reorder_requests (__main__.RingTests.test_fixed_metadata_addresses_change_values_and_reorder_requests) ... ok
+test_forward_hooks_present_and_original_indexer_calls_retained (__main__.RingTests.test_forward_hooks_present_and_original_indexer_calls_retained) ... ok
+test_mapping_window_and_invalid_entries (__main__.RingTests.test_mapping_window_and_invalid_entries) ... ok
+test_metadata_storage_is_bounded_across_changing_prefill_sizes (__main__.RingTests.test_metadata_storage_is_bounded_across_changing_prefill_sizes) ... ok
+test_prefill_wrap_mixed_chunks_then_decode (__main__.RingTests.test_prefill_wrap_mixed_chunks_then_decode) ... ok
+test_slot_recycle_and_recompute_guard (__main__.RingTests.test_slot_recycle_and_recompute_guard) ... ok
+test_workspace_bound (__main__.RingTests.test_workspace_bound) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 1.209s
+
+OK
+
+test_runtime_hooks.py
+SFA_RING_KV_BUDGET {"attention_bytes": 7077888, "workspace_bytes": 7520256, "metadata_margin_bytes": 67113548, "reserved_bytes": 81711692, "workspace_blocks": 51, "capacity": 2, "token_capacity": 128, "layer_count": 1, "profiled_cache_budget": 536870912, "indexer_budget": 455159220}
+SFA_RING_KV_ALLOCATION {"attention_bytes": 7077888, "workspace_bytes": 7520256, "metadata_margin_bytes": 67113548, "reserved_bytes": 81711692, "workspace_blocks": 51, "capacity": 2, "token_capacity": 128, "layer_count": 1, "indexer_bytes": 393216, "logical_indexer_blocks": 12}
+test_disabled_hooks_do_not_replace_methods (__main__.RuntimeTests.test_disabled_hooks_do_not_replace_methods) ... ok
+test_reject_missing_worker_hook_and_over_budget (__main__.RuntimeTests.test_reject_missing_worker_hook_and_over_budget) ... ok
+test_reserve_allocate_request_reorder_preempt_dummy_zero (__main__.RuntimeTests.test_reserve_allocate_request_reorder_preempt_dummy_zero) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.004s
+
+OK
+
+test_install.py
+test_dry_run_apply_idempotent_restore (__main__.InstallTests.test_dry_run_apply_idempotent_restore) ... ok
+test_modified_post1_refused_with_actual_hash (__main__.InstallTests.test_modified_post1_refused_with_actual_hash) ... ok
+test_official_post1_apply_preserves_upstream_fix_and_restores (__main__.InstallTests.test_official_post1_apply_preserves_upstream_fix_and_restores) ... ok
+test_unknown_runner_rejected_before_any_write (__main__.InstallTests.test_unknown_runner_rejected_before_any_write) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.557s
+
+OK
+
+test_post1_contract.py
+test_official_merge_keeps_subclass_and_indexer_page_budget (__main__.Post1ContractTests.test_official_merge_keeps_subclass_and_indexer_page_budget) ... ok
+test_official_registry_resolves_parent_manager_for_ring_spec (__main__.Post1ContractTests.test_official_registry_resolves_parent_manager_for_ring_spec) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.015s
+
+OK

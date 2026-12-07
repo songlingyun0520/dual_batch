@@ -1,0 +1,15 @@
+{
+  "payload": {
+    "sfa_v1.py": "df884abe4cece60843bdbda3d62726242ecb8361c10ae88d2206ffd0d4bbabcb",
+    "sfa_ring_kv.py": "e4bd579f265dd5963dda966e3197f39b19ea7da63d03c2bd6fca1cef39cd7204",
+    "sfa_ring_spec.py": "026b378f306eb832edac532b8f878202632dff68930bf137362df35f7e3c2b28"
+  },
+  "accepted_sfa": [
+    "cfc93fb978eac4eca5ab5a91a3a04c9981e3ec55e8c944e428ad64742accb68d"
+  ],
+  "audited_runners": {
+    "94d75dbeb5d23ab5b383cdc69114167392b967994bb21342cf748b733ba9a968": "V5 original audited runner",
+    "60b10f97333df49c4bb2a6b5673d13d2d3b964056564c50681984b16fd84d049": "vLLM-Ascend v0.23.0.post1 (1cdb8c4db6e50f36f1fb3283b3e3dd618f6821e8)"
+  },
+  "package_version": "5.2"
+}

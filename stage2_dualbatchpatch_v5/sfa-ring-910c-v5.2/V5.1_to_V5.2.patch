@@ -1,0 +1,137 @@
+--- V5.1/sfa_v1.py
++++ V5.2/sfa_v1.py
+@@ -1515,6 +1515,7 @@
+         x: torch.Tensor,
+         cos: torch.Tensor,
+         sin: torch.Tensor,
++        return_kw: bool = False,
+     ):
+         if not self.has_indexer:
+             raise RuntimeError(
+@@ -1557,6 +1558,8 @@
+         else:
+             k_li_scale = None
+ 
++        if return_kw:
++            return k_li, k_li_scale, kw
+         return k_li, k_li_scale
+ 
+     def indexer_select_post_process(
+@@ -1570,6 +1573,14 @@
+         actual_seq_lengths_query: torch.Tensor,
+         actual_seq_lengths_key: torch.Tensor,
+     ):
++        prepared = self._prepare_indexer_query_weights(x, q_c, cos, sin)
++        return self._run_prepared_indexer(
++            *prepared, kv_cache, attn_metadata,
++            actual_seq_lengths_query, actual_seq_lengths_key,
++        )
++
++    def _prepare_indexer_query_weights(self, x, q_c, cos, sin, kw=None):
++        """Prepare full-batch projections, preserving quantized Q handling."""
+         if not self.has_indexer:
+             raise RuntimeError(
+                 f"indexer_select_post_process should not be called when indexer is None. layer_name={self.layer_name}."
+@@ -1578,7 +1589,8 @@
+         assert self.wk_weights_proj is not None
+         assert self.wq_b is not None
+ 
+-        kw, _ = self.wk_weights_proj(x)
++        if kw is None:
++            kw, _ = self.wk_weights_proj(x)
+         weights = kw[:, self.head_dim :]
+         if isinstance(q_c, tuple):
+             q_c_tensor, q_c_scale = q_c
+@@ -1629,6 +1641,13 @@
+             q_li, q_li_scale = torch_npu.npu_dynamic_quant(q_li.view(-1, self.head_dim), dst_type=self.c8_k_cache_dtype)
+             q_li_scale = q_li_scale.to(self.c8_k_scale_cache_dtype)  # [b*s,]
+ 
++        return q_li, q_li_scale, q_li_shape_ori, weights
++
++    def _run_prepared_indexer(
++        self, q_li, q_li_scale, q_li_shape_ori, weights, kv_cache,
++        attn_metadata, actual_seq_lengths_query, actual_seq_lengths_key,
++    ):
++        """Run only Indexer compute; no projection or normalization here."""
+         record_attention_compute_start()
+         return DeviceOperator.indexer_select_post_process(
+             self,
+@@ -1828,8 +1847,7 @@
+ 
+         dual_decode = _SFA_DUAL_BATCH and defer_attention_prepare and num_input_tokens >= 2
+         if dual_decode:
+-            # SP gathers the request dimension before slicing; no full-batch
+-            # QKV/normalization/Indexer K computation is performed here.
++            # Gather once before full-batch projections (preserve TP/SP behavior).
+             if self.enable_sp:
+                 hidden_states = torch.ops.vllm.maybe_all_gather_and_maybe_unpad(
+                     hidden_states.contiguous(), need_gather_q_kv
+@@ -1845,44 +1863,36 @@
+             cut = (num_input_tokens + 1) // 2
+             halves = ((0, cut), (cut, num_input_tokens))
+             group_metadata = tuple(_slice_decode_metadata(attn_metadata, lo, hi) for lo, hi in halves)
++            with torch.profiler.record_function("sfa_dual.whole_projection"):
++                qkv = self.fused_qkv_a_proj(hidden_states)[0]
++                q_c, kv_no_split = qkv.split(
++                    [self.q_lora_rank, self.kv_lora_rank + self.qk_rope_head_dim], dim=-1
++                )
++                q_c = self.q_a_layernorm(q_c)
++                k_li, k_li_scale, kw = self.indexer_select_pre_process(
++                    x=hidden_states, cos=cos, sin=sin, return_kw=True
++                )
++                assert k_li_scale is None, "Dual batch requires unquantized Indexer cache"
++                k_li = self._get_full_kv(k_li, attn_metadata)
++                torch_npu.npu_scatter_nd_update_(
++                    kv_cache[2].view(-1, k_li.shape[-1]),
++                    attn_metadata.slot_mapping.view(-1, 1),
++                    k_li.view(-1, k_li.shape[-1]),
++                )
++                # Reuse the same fused K/weights projection: no second wk GEMM.
++                q_li, q_li_scale, q_li_shape_ori, weights = self._prepare_indexer_query_weights(
++                    hidden_states, q_c, cos, sin, kw=kw
++                )
++                assert q_li_scale is None and q_li_shape_ori is None
+             group_topk = []
+-            group_q_c = []
+-            group_kv = []
+             for index, ((lo, hi), group) in enumerate(zip(halves, group_metadata)):
+-                group_x = hidden_states[lo:hi]
+-                with torch.profiler.record_function(f"sfa_dual.P{index}"):
+-                    group_qkv = self.fused_qkv_a_proj(group_x)[0]
+-                    q_c_part, kv_part = group_qkv.split(
+-                        [self.q_lora_rank, self.kv_lora_rank + self.qk_rope_head_dim], dim=-1
+-                    )
+-                    q_c_part = self.q_a_layernorm(q_c_part)
+-                    k_part, _ = self.indexer_select_pre_process(
+-                        x=group_x, cos=group.cos, sin=group.sin
+-                    )
+-                    k_part = self._get_full_kv(k_part, group)
+-                    # Only this group's Indexer slots are written. Attention KV
+-                    # and the other group's current-token Indexer slots wait.
+-                    torch_npu.npu_scatter_nd_update_(
+-                        kv_cache[2].view(-1, k_part.shape[-1]),
+-                        group.slot_mapping.view(-1, 1),
+-                        k_part.view(-1, k_part.shape[-1]),
+-                    )
+                 with torch.profiler.record_function(f"sfa_dual.I{index}"):
+                     group_topk.append(
+-                        self.indexer_select_post_process(
+-                            x=group_x, q_c=q_c_part, kv_cache=kv_cache,
+-                            attn_metadata=group, cos=group.cos, sin=group.sin,
+-                            actual_seq_lengths_query=group.cum_query_lens,
+-                            actual_seq_lengths_key=group.seq_lens,
++                        self._run_prepared_indexer(
++                            q_li[lo:hi], None, None, weights[lo:hi], kv_cache, group,
++                            group.cum_query_lens, group.seq_lens,
+                         )
+                     )
+-                group_q_c.append(q_c_part)
+-                group_kv.append(kv_part)
+-            # Merge AFTER I1, preserving request order. These are current-token
+-            # projection results, not history-cache contents.
+-            with torch.profiler.record_function("sfa_dual.merge_preparation"):
+-                q_c = torch.cat(group_q_c, dim=0)
+-                kv_no_split = torch.cat(group_kv, dim=0)
+             kv_slots = slot_mapping_sfa
+         elif self.enable_sfa_prolog_v3 and attn_metadata.attn_state in (
+             AscendAttentionState.DecodeOnly,
