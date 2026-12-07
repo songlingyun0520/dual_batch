@@ -1,0 +1,2 @@
+[vllm.general_plugins]
+dsv32_demo = demo_patch:register
